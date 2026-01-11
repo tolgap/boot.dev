@@ -1,15 +1,23 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
+
+	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
+	"github.com/tolgap/myserver/internal/database"
+	"github.com/tolgap/myserver/response"
 )
 
 type apiConfig struct {
 	fileserverHits atomic.Int32
+	platform       string
 }
 
 func (cfg *apiConfig) resetMetricsInc() {
@@ -24,13 +32,26 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 }
 
 func main() {
+	godotenv.Load()
+
+	dbURL := os.Getenv("DB_URL")
+	db, err := sql.Open("postgres", dbURL)
+
+	if err != nil {
+		panic(err)
+	}
+
+	dbQueries := database.New(db)
+
 	servemux := http.NewServeMux()
 	server := &http.Server{
 		Addr:    ":8080",
 		Handler: servemux,
 	}
 
-	cfg := &apiConfig{}
+	cfg := &apiConfig{
+		platform: os.Getenv("PLATFORM"),
+	}
 
 	handler := http.FileServer(http.Dir("."))
 	servemux.Handle("/app/", http.StripPrefix("/app", cfg.middlewareMetricsInc(handler)))
@@ -46,7 +67,7 @@ func main() {
 		type parameters struct {
 			Body string `json:"body"`
 		}
-		type response struct {
+		type payload struct {
 			Valid       bool   `json:"valid"`
 			CleanedBody string `json:"cleaned_body"`
 		}
@@ -62,18 +83,18 @@ func main() {
 		if err := decoder.Decode(&params); err != nil {
 			msg := fmt.Sprintf("Error decoding parameters %s: ", err)
 			fmt.Println(msg)
-			respondWithError(w, 500, msg)
+			response.RespondWithError(w, 500, msg)
 			return
 		}
 
-		responseBody := response{
+		responsePayload := payload{
 			Valid: false,
 		}
 
 		w.Header().Set("Content-Type", "application/json")
 
 		if len(params.Body) > 140 {
-			respondWithJSON(w, 400, responseBody)
+			response.RespondWithJSON(w, 400, responsePayload)
 			return
 		}
 
@@ -89,10 +110,10 @@ func main() {
 		cleanedBody := strings.Join(words, " ")
 
 		fmt.Printf("Chirp is valid: %s", params.Body)
-		responseBody.Valid = true
-		responseBody.CleanedBody = cleanedBody
+		responsePayload.Valid = true
+		responsePayload.CleanedBody = cleanedBody
 
-		respondWithJSON(w, 200, responseBody)
+		response.RespondWithJSON(w, 200, responsePayload)
 	})
 
 	servemux.HandleFunc("GET /admin/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -109,33 +130,47 @@ func main() {
 	})
 
 	servemux.HandleFunc("POST /admin/reset", func(w http.ResponseWriter, r *http.Request) {
+		if cfg.platform != "dev" {
+			response.RespondWithError(w, 403, "Forbidden")
+			return
+		}
+
 		cfg.resetMetricsInc()
+		err := dbQueries.ResetUsers(r.Context())
+		if err != nil {
+			response.RespondWithError(w, 500, err.Error())
+			return
+		}
 
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(200)
 		w.Write([]byte("OK"))
 	})
 
+	servemux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
+		defer r.Body.Close()
+		type userParams struct {
+			Email string `json:"email"`
+		}
+
+		var params userParams
+		decoder := json.NewDecoder(r.Body)
+		if err := decoder.Decode(&params); err != nil {
+			response.RespondWithError(w, 500, err.Error())
+			return
+		}
+
+		user, err := dbQueries.CreateUser(r.Context(), params.Email)
+		if err != nil {
+			response.RespondWithError(w, 500, err.Error())
+			return
+		}
+
+		payload := fromDatabase(&user)
+		response.RespondWithJSON(w, 201, payload)
+	})
+
 	if err := server.ListenAndServe(); err != nil {
 		panic(err)
 	}
-}
-
-func respondWithJSON(w http.ResponseWriter, httpCode int, payload any) {
-	data, _ := json.Marshal(payload)
-	w.WriteHeader(httpCode)
-	w.Write(data)
-}
-
-func respondWithError(w http.ResponseWriter, httpCode int, msg string) {
-	type errorResponse struct {
-		Error string `json:"error"`
-	}
-
-	responseBody := errorResponse{
-		Error: msg,
-	}
-
-	fmt.Printf("error handling request: %s\n", msg)
-	respondWithJSON(w, httpCode, responseBody)
 }
