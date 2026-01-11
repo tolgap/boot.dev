@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync/atomic"
 )
 
@@ -46,15 +47,22 @@ func main() {
 			Body string `json:"body"`
 		}
 		type response struct {
-			Valid bool   `json:"valid"`
-			Error string `json:"error"`
+			Valid       bool   `json:"valid"`
+			CleanedBody string `json:"cleaned_body"`
+		}
+
+		profaneWords := []string{
+			"kerfuffle",
+			"sharbert",
+			"fornax",
 		}
 
 		params := parameters{}
 		decoder := json.NewDecoder(r.Body)
 		if err := decoder.Decode(&params); err != nil {
-			fmt.Printf("Error decoding parameters %s: ", err)
-			w.WriteHeader(500)
+			msg := fmt.Sprintf("Error decoding parameters %s: ", err)
+			fmt.Println(msg)
+			respondWithError(w, 500, msg)
 			return
 		}
 
@@ -65,18 +73,26 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 
 		if len(params.Body) > 140 {
-			fmt.Printf("Chirp is too long: %s", params.Body)
-			data, _ := json.Marshal(responseBody)
-			w.WriteHeader(400)
-			w.Write(data)
+			respondWithJSON(w, 400, responseBody)
 			return
 		}
 
-		fmt.Printf("Chrip is valid: %s", params.Body)
+		words := strings.Split(params.Body, " ")
+		for i, word := range words {
+			wordLower := strings.ToLower(word)
+			for _, profaneWord := range profaneWords {
+				if wordLower == profaneWord {
+					words[i] = "****"
+				}
+			}
+		}
+		cleanedBody := strings.Join(words, " ")
+
+		fmt.Printf("Chirp is valid: %s", params.Body)
 		responseBody.Valid = true
-		data, _ := json.Marshal(responseBody)
-		w.WriteHeader(200)
-		w.Write(data)
+		responseBody.CleanedBody = cleanedBody
+
+		respondWithJSON(w, 200, responseBody)
 	})
 
 	servemux.HandleFunc("GET /admin/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -103,4 +119,23 @@ func main() {
 	if err := server.ListenAndServe(); err != nil {
 		panic(err)
 	}
+}
+
+func respondWithJSON(w http.ResponseWriter, httpCode int, payload any) {
+	data, _ := json.Marshal(payload)
+	w.WriteHeader(httpCode)
+	w.Write(data)
+}
+
+func respondWithError(w http.ResponseWriter, httpCode int, msg string) {
+	type errorResponse struct {
+		Error string `json:"error"`
+	}
+
+	responseBody := errorResponse{
+		Error: msg,
+	}
+
+	fmt.Printf("error handling request: %s\n", msg)
+	respondWithJSON(w, httpCode, responseBody)
 }
