@@ -11,6 +11,9 @@ func main() {
 		Handler: servemux,
 	}
 
+	handler := http.FileServer(http.Dir("."))
+	servemux.Handle("/", handler)
+
 	if err := server.ListenAndServe(); err != nil {
 		panic(err)
 	}
