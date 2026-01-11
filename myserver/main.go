@@ -12,7 +12,13 @@ func main() {
 	}
 
 	handler := http.FileServer(http.Dir("."))
-	servemux.Handle("/", handler)
+	servemux.Handle("/app/", http.StripPrefix("/app", handler))
+	servemux.HandleFunc("/healthz", func(res http.ResponseWriter, req *http.Request) {
+		res.Header().Set("Content-Type", "text/plain; charset=utf-8")
+
+		res.WriteHeader(200)
+		res.Write([]byte("OK"))
+	})
 
 	if err := server.ListenAndServe(); err != nil {
 		panic(err)
