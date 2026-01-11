@@ -32,20 +32,22 @@ func main() {
 
 	handler := http.FileServer(http.Dir("."))
 	servemux.Handle("/app/", http.StripPrefix("/app", cfg.middlewareMetricsInc(handler)))
-	servemux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+
+	servemux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(200)
 		w.Write([]byte("OK"))
 	})
 
-	servemux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+	servemux.HandleFunc("GET /api/metrics", func(w http.ResponseWriter, r *http.Request) {
 		hits := fmt.Sprintf("Hits: %d", cfg.fileserverHits.Load())
 
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(200)
 		w.Write([]byte(hits))
 	})
-	servemux.HandleFunc("/reset", func(w http.ResponseWriter, r *http.Request) {
+
+	servemux.HandleFunc("POST /api/reset", func(w http.ResponseWriter, r *http.Request) {
 		cfg.resetMetricsInc()
 
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
