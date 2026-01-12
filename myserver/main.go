@@ -52,6 +52,7 @@ func main() {
 	servemux.HandleFunc("POST /api/users", userHandler.CreateHandler)
 	servemux.HandleFunc("POST /admin/reset", userHandler.ResetHandler)
 
+	servemux.HandleFunc("GET /api/chirps/{chirpID}", chirpHandler.ShowHandler)
 	servemux.HandleFunc("GET /api/chirps", chirpHandler.IndexHandler)
 	servemux.HandleFunc("POST /api/chirps", chirpHandler.CreateHandler)
 

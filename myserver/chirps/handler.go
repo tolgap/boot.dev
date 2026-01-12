@@ -36,6 +36,26 @@ func (h *ChirpHandler) IndexHandler(w http.ResponseWriter, r *http.Request) {
 	response.RespondWithJSON(w, 200, payload)
 }
 
+func (h *ChirpHandler) ShowHandler(w http.ResponseWriter, r *http.Request) {
+	chirpID := r.PathValue("chirpID")
+	uuidID, err := uuid.Parse(chirpID)
+	if err != nil {
+		response.RespondWithError(w, 400, err.Error())
+		return
+	}
+
+	fmt.Printf("looking up chirp: %s\n", uuidID)
+
+	chirp, err := h.DbQueries.GetChirp(r.Context(), uuidID)
+	if err != nil {
+		response.RespondWithError(w, 404, err.Error())
+		return
+	}
+
+	payload := fromDatabase(&chirp)
+	response.RespondWithJSON(w, 200, payload)
+}
+
 func (h *ChirpHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
