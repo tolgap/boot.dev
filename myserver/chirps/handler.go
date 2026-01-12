@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/tolgap/myserver/config"
 	"github.com/tolgap/myserver/internal/database"
 	"github.com/tolgap/myserver/response"
@@ -16,18 +17,29 @@ type ChirpHandler struct {
 	Cfg       *config.ApiConfig
 }
 
-type chirpValidateParams struct {
-	Body string `json:"body"`
-}
-type chirpValidatePayload struct {
-	Valid       bool   `json:"valid"`
-	CleanedBody string `json:"cleaned_body"`
+type chirpCreateParams struct {
+	Body   string `json:"body"`
+	UserID string `json:"user_id"`
 }
 
-func (h *ChirpHandler) ValidateHandler(w http.ResponseWriter, r *http.Request) {
+func (h *ChirpHandler) IndexHandler(w http.ResponseWriter, r *http.Request) {
+	chirps, err := h.DbQueries.GetChirps(r.Context())
+	if err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	payload := []Chirp{}
+	for _, chirp := range chirps {
+		payload = append(payload, fromDatabase(&chirp))
+	}
+	response.RespondWithJSON(w, 200, payload)
+}
+
+func (h *ChirpHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
-	params := chirpValidateParams{}
+	params := chirpCreateParams{}
 	decoder := json.NewDecoder(r.Body)
 	if err := decoder.Decode(&params); err != nil {
 		msg := fmt.Sprintf("Error decoding parameters %s: ", err)
@@ -36,24 +48,29 @@ func (h *ChirpHandler) ValidateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	responsePayload := chirpValidatePayload{
-		Valid: false,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-
 	if len(params.Body) > 140 {
-		response.RespondWithJSON(w, 400, responsePayload)
+		response.RespondWithJSON(w, 400, "error chirp body should be no more than 140")
+		return
+	}
+	cleanedBody := removeProfaneFromBody(params.Body)
+	userID, err := uuid.Parse(params.UserID)
+	if err != nil {
+		response.RespondWithError(w, 400, "")
 		return
 	}
 
-	cleanedBody := removeProfaneFromBody(params.Body)
+	chirp, err := h.DbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
+		UserID: userID,
+		Body:   cleanedBody,
+	})
 
-	fmt.Printf("Chirp is valid: %s", params.Body)
-	responsePayload.Valid = true
-	responsePayload.CleanedBody = cleanedBody
+	if err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
 
-	response.RespondWithJSON(w, 200, responsePayload)
+	payload := fromDatabase(&chirp)
+	response.RespondWithJSON(w, http.StatusCreated, payload)
 }
 
 func removeProfaneFromBody(body string) string {

@@ -52,7 +52,8 @@ func main() {
 	servemux.HandleFunc("POST /api/users", userHandler.CreateHandler)
 	servemux.HandleFunc("POST /admin/reset", userHandler.ResetHandler)
 
-	servemux.HandleFunc("POST /api/validate_chirp", chirpHandler.ValidateHandler)
+	servemux.HandleFunc("GET /api/chirps", chirpHandler.IndexHandler)
+	servemux.HandleFunc("POST /api/chirps", chirpHandler.CreateHandler)
 
 	servemux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

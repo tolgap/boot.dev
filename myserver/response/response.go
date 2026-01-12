@@ -12,6 +12,7 @@ type ErrorResponse struct {
 
 func RespondWithJSON(w http.ResponseWriter, httpCode int, payload any) {
 	data, _ := json.Marshal(payload)
+
 	w.WriteHeader(httpCode)
 	w.Write(data)
 }
