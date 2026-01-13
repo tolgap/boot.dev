@@ -26,10 +26,7 @@ func main() {
 		panic(err)
 	}
 
-	cfg := &config.ApiConfig{
-		Platform:  os.Getenv("PLATFORM"),
-		JWTSecret: os.Getenv("JWT_SECRET"),
-	}
+	cfg := config.NewApiConfig()
 
 	dbQueries := database.New(db)
 
