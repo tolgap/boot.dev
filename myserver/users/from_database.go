@@ -14,7 +14,7 @@ type User struct {
 	Email     string    `json:"email"`
 }
 
-func fromDatabase(user *database.User) User {
+func FromDatabase(user *database.User) User {
 	return User{
 		ID:        user.ID,
 		CreatedAt: user.CreatedAt,

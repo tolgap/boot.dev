@@ -8,6 +8,7 @@ import (
 type ApiConfig struct {
 	ServerHits atomic.Int32
 	Platform   string
+	JWTSecret  string
 }
 
 func (cfg *ApiConfig) ResetMetricsInc() {

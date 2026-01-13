@@ -11,24 +11,84 @@ import (
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO
-  users (id, created_at, updated_at, email)
+  users (
+    id,
+    created_at,
+    updated_at,
+    email,
+    hashed_password
+  )
 VALUES
   (
     gen_random_uuid(),
     NOW(),
     NOW(),
-    $1
-  ) RETURNING id, email, created_at, updated_at
+    $1,
+    $2
+  ) RETURNING id, email, created_at, updated_at, hashed_password
 `
 
-func (q *Queries) CreateUser(ctx context.Context, email string) (User, error) {
-	row := q.db.QueryRowContext(ctx, createUser, email)
+type CreateUserParams struct {
+	Email          string
+	HashedPassword string
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, createUser, arg.Email, arg.HashedPassword)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.HashedPassword,
+	)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT
+  id, email, created_at, updated_at, hashed_password
+FROM
+  users
+WHERE
+  email = $1
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.HashedPassword,
+	)
+	return i, err
+}
+
+const getUserByRefreshToken = `-- name: GetUserByRefreshToken :one
+SELECT
+  users.id, users.email, users.created_at, users.updated_at, users.hashed_password
+FROM
+  users
+  INNER JOIN refresh_tokens ON users.id = refresh_tokens.user_id
+  AND refresh_tokens.revoked_at IS NULL
+WHERE
+  refresh_tokens.token = $1
+  AND NOW() < refresh_tokens.expires_at
+`
+
+func (q *Queries) GetUserByRefreshToken(ctx context.Context, token string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByRefreshToken, token)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.HashedPassword,
 	)
 	return i, err
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
+	"github.com/tolgap/myserver/auth"
 	"github.com/tolgap/myserver/chirps"
 	"github.com/tolgap/myserver/config"
 	"github.com/tolgap/myserver/internal/database"
@@ -25,7 +26,8 @@ func main() {
 	}
 
 	cfg := &config.ApiConfig{
-		Platform: os.Getenv("PLATFORM"),
+		Platform:  os.Getenv("PLATFORM"),
+		JWTSecret: os.Getenv("JWT_SECRET"),
 	}
 
 	dbQueries := database.New(db)
@@ -35,6 +37,10 @@ func main() {
 		Cfg:       cfg,
 	}
 	chirpHandler := chirps.ChirpHandler{
+		DbQueries: dbQueries,
+		Cfg:       cfg,
+	}
+	authHandler := auth.AuthHandler{
 		DbQueries: dbQueries,
 		Cfg:       cfg,
 	}
@@ -55,6 +61,10 @@ func main() {
 	servemux.HandleFunc("GET /api/chirps/{chirpID}", chirpHandler.ShowHandler)
 	servemux.HandleFunc("GET /api/chirps", chirpHandler.IndexHandler)
 	servemux.HandleFunc("POST /api/chirps", chirpHandler.CreateHandler)
+
+	servemux.HandleFunc("POST /api/login", authHandler.LoginHandler)
+	servemux.HandleFunc("POST /api/refresh", authHandler.RefreshHandler)
+	servemux.HandleFunc("POST /api/revoke", authHandler.RevokeHandler)
 
 	servemux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

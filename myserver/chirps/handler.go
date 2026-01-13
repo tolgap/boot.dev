@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tolgap/myserver/config"
+	"github.com/tolgap/myserver/internal/auth"
 	"github.com/tolgap/myserver/internal/database"
 	"github.com/tolgap/myserver/response"
 )
@@ -18,8 +19,7 @@ type ChirpHandler struct {
 }
 
 type chirpCreateParams struct {
-	Body   string `json:"body"`
-	UserID string `json:"user_id"`
+	Body string `json:"body"`
 }
 
 func (h *ChirpHandler) IndexHandler(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +59,18 @@ func (h *ChirpHandler) ShowHandler(w http.ResponseWriter, r *http.Request) {
 func (h *ChirpHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	userID, err := auth.ValidateJWT(tokenString, h.Cfg.JWTSecret)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
 	params := chirpCreateParams{}
 	decoder := json.NewDecoder(r.Body)
 	if err := decoder.Decode(&params); err != nil {
@@ -73,11 +85,6 @@ func (h *ChirpHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cleanedBody := removeProfaneFromBody(params.Body)
-	userID, err := uuid.Parse(params.UserID)
-	if err != nil {
-		response.RespondWithError(w, 400, "")
-		return
-	}
 
 	chirp, err := h.DbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
 		UserID: userID,

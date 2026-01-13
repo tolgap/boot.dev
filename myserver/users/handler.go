@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/tolgap/myserver/config"
+	"github.com/tolgap/myserver/internal/auth"
 	"github.com/tolgap/myserver/internal/database"
 	"github.com/tolgap/myserver/response"
 )
@@ -15,7 +16,8 @@ type UserHandler struct {
 }
 
 type userCreateParams struct {
-	Email string `json:"email"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 func (h *UserHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
@@ -28,13 +30,22 @@ func (h *UserHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.DbQueries.CreateUser(r.Context(), params.Email)
+	hashedPassword, err := auth.HashPassword(params.Password)
 	if err != nil {
 		response.RespondWithError(w, 500, err.Error())
 		return
 	}
 
-	payload := fromDatabase(&user)
+	user, err := h.DbQueries.CreateUser(r.Context(), database.CreateUserParams{
+		Email:          params.Email,
+		HashedPassword: hashedPassword,
+	})
+	if err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	payload := FromDatabase(&user)
 	response.RespondWithJSON(w, 201, payload)
 }
 
