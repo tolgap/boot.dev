@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -23,11 +24,42 @@ type chirpCreateParams struct {
 }
 
 func (h *ChirpHandler) IndexHandler(w http.ResponseWriter, r *http.Request) {
-	chirps, err := h.DbQueries.GetChirps(r.Context())
-	if err != nil {
-		response.RespondWithError(w, 500, err.Error())
-		return
+	authorID := r.URL.Query().Get("author_id")
+
+	sortDirection := r.URL.Query().Get("sort")
+	if sortDirection == "" {
+		sortDirection = "asc"
 	}
+
+	fmt.Printf("sorting by: %s", sortDirection)
+
+	var chirps []database.Chirp
+	var err error
+	if authorID != "" {
+		authorUUID, _ := uuid.Parse(authorID)
+		chirps, err = h.DbQueries.GetUserChirps(r.Context(), authorUUID)
+		if err != nil {
+			response.RespondWithError(w, 500, err.Error())
+			return
+		}
+	} else {
+		chirps, err = h.DbQueries.GetChirps(r.Context())
+		if err != nil {
+			response.RespondWithError(w, 500, err.Error())
+			return
+		}
+	}
+
+	sort.Slice(chirps, func(i, j int) bool {
+		createdAt1 := chirps[i].CreatedAt
+		createdAt2 := chirps[j].CreatedAt
+
+		if sortDirection == "desc" {
+			return createdAt1.After(createdAt2)
+		} else {
+			return createdAt1.Before(createdAt2)
+		}
+	})
 
 	payload := []Chirp{}
 	for _, chirp := range chirps {
