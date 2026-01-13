@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tolgap/myserver/config"
+	"github.com/tolgap/myserver/internal/auth"
 	"github.com/tolgap/myserver/internal/database"
 	"github.com/tolgap/myserver/response"
 )
@@ -27,6 +28,17 @@ type webhookParams struct {
 
 func (h *WebhookHandler) HandleEvent(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
+
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	if apiKey != h.Cfg.PolkaKey {
+		response.RespondWithError(w, 401, "wrong api key for webhook")
+		return
+	}
 
 	params := webhookParams{}
 	decoder := json.NewDecoder(r.Body)
