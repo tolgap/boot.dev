@@ -100,6 +100,42 @@ func (h *ChirpHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 	response.RespondWithJSON(w, http.StatusCreated, payload)
 }
 
+func (h *ChirpHandler) DeleteHandler(w http.ResponseWriter, r *http.Request) {
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	userID, err := auth.ValidateJWT(tokenString, h.Cfg.JWTSecret)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	chirpUUID, _ := uuid.Parse(r.PathValue("chirpID"))
+	chirp, err := h.DbQueries.GetChirp(r.Context(), chirpUUID)
+
+	if err != nil {
+		fmt.Printf("error chirp not found ID: %s\n", chirpUUID)
+		response.RespondWithError(w, 404, err.Error())
+		return
+	}
+
+	if chirp.UserID != userID {
+		fmt.Printf("error chirp does not belong to user: %s\n", userID)
+		response.RespondWithError(w, 403, "Unauthorized")
+		return
+	}
+
+	if err := h.DbQueries.DeleteChirp(r.Context(), chirpUUID); err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	w.WriteHeader(204)
+}
+
 func removeProfaneFromBody(body string) string {
 	profaneWords := []string{
 		"kerfuffle",

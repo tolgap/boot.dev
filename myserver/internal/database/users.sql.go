@@ -27,7 +27,7 @@ VALUES
     NOW(),
     $1,
     $2
-  ) RETURNING id, email, created_at, updated_at, hashed_password
+  ) RETURNING id, email, created_at, updated_at, hashed_password, is_chirpy_red
 `
 
 type CreateUserParams struct {
@@ -44,13 +44,14 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT
-  id, email, created_at, updated_at, hashed_password
+  id, email, created_at, updated_at, hashed_password, is_chirpy_red
 FROM
   users
 WHERE
@@ -66,13 +67,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
 SELECT
-  id, email, created_at, updated_at, hashed_password
+  id, email, created_at, updated_at, hashed_password, is_chirpy_red
 FROM
   users
 WHERE
@@ -88,13 +90,14 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
 }
 
 const getUserByRefreshToken = `-- name: GetUserByRefreshToken :one
 SELECT
-  users.id, users.email, users.created_at, users.updated_at, users.hashed_password
+  users.id, users.email, users.created_at, users.updated_at, users.hashed_password, users.is_chirpy_red
 FROM
   users
   INNER JOIN refresh_tokens ON users.id = refresh_tokens.user_id
@@ -113,8 +116,23 @@ func (q *Queries) GetUserByRefreshToken(ctx context.Context, token string) (User
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.HashedPassword,
+		&i.IsChirpyRed,
 	)
 	return i, err
+}
+
+const markUserChirpyRed = `-- name: MarkUserChirpyRed :exec
+UPDATE
+  users
+SET
+  is_chirpy_red = true
+WHERE
+  id = $1
+`
+
+func (q *Queries) MarkUserChirpyRed(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, markUserChirpyRed, id)
+	return err
 }
 
 const resetUsers = `-- name: ResetUsers :exec
@@ -127,7 +145,7 @@ func (q *Queries) ResetUsers(ctx context.Context) error {
 	return err
 }
 
-const updateUser = `-- name: UpdateUser :exec
+const updateUserPassword = `-- name: UpdateUserPassword :exec
 UPDATE
   users
 SET
@@ -137,13 +155,13 @@ WHERE
   id = $1
 `
 
-type UpdateUserParams struct {
+type UpdateUserPasswordParams struct {
 	ID             uuid.UUID
 	Email          string
 	HashedPassword string
 }
 
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
-	_, err := q.db.ExecContext(ctx, updateUser, arg.ID, arg.Email, arg.HashedPassword)
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserPassword, arg.ID, arg.Email, arg.HashedPassword)
 	return err
 }

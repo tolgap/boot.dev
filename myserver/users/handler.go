@@ -81,7 +81,7 @@ func (h *UserHandler) UpdateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.DbQueries.UpdateUser(r.Context(), database.UpdateUserParams{
+	err = h.DbQueries.UpdateUserPassword(r.Context(), database.UpdateUserPasswordParams{
 		ID:             userID,
 		Email:          params.Email,
 		HashedPassword: hashedPassword,

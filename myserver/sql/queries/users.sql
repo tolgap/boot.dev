@@ -43,12 +43,20 @@ WHERE
   refresh_tokens.token = $1
   AND NOW() < refresh_tokens.expires_at;
 
--- name: UpdateUser :exec
+-- name: UpdateUserPassword :exec
 UPDATE
   users
 SET
   email = $2,
   hashed_password = $3
+WHERE
+  id = $1;
+
+-- name: MarkUserChirpyRed :exec
+UPDATE
+  users
+SET
+  is_chirpy_red = true
 WHERE
   id = $1;
 

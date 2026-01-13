@@ -13,6 +13,7 @@ import (
 	"github.com/tolgap/myserver/config"
 	"github.com/tolgap/myserver/internal/database"
 	"github.com/tolgap/myserver/users"
+	"github.com/tolgap/myserver/webhook"
 )
 
 func main() {
@@ -44,6 +45,10 @@ func main() {
 		DbQueries: dbQueries,
 		Cfg:       cfg,
 	}
+	webhookHandler := webhook.WebhookHandler{
+		DbQueries: dbQueries,
+		Cfg:       cfg,
+	}
 
 	servemux := http.NewServeMux()
 	server := &http.Server{
@@ -57,12 +62,15 @@ func main() {
 
 	servemux.HandleFunc("POST /admin/reset", userHandler.ResetHandler)
 
+	servemux.HandleFunc("POST /api/polka/webhooks", webhookHandler.HandleEvent)
+
 	servemux.HandleFunc("POST /api/users", userHandler.CreateHandler)
 	servemux.HandleFunc("PUT /api/users", userHandler.UpdateHandler)
 
 	servemux.HandleFunc("GET /api/chirps/{chirpID}", chirpHandler.ShowHandler)
 	servemux.HandleFunc("GET /api/chirps", chirpHandler.IndexHandler)
 	servemux.HandleFunc("POST /api/chirps", chirpHandler.CreateHandler)
+	servemux.HandleFunc("DELETE /api/chirps/{chirpID}", chirpHandler.DeleteHandler)
 
 	servemux.HandleFunc("POST /api/login", authHandler.LoginHandler)
 	servemux.HandleFunc("POST /api/refresh", authHandler.RefreshHandler)
