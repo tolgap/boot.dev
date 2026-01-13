@@ -24,6 +24,14 @@ FROM
 WHERE
   email = $1;
 
+-- name: GetUserById :one
+SELECT
+  *
+FROM
+  users
+WHERE
+  id = $1;
+
 -- name: GetUserByRefreshToken :one
 SELECT
   users.*
@@ -34,6 +42,15 @@ FROM
 WHERE
   refresh_tokens.token = $1
   AND NOW() < refresh_tokens.expires_at;
+
+-- name: UpdateUser :exec
+UPDATE
+  users
+SET
+  email = $2,
+  hashed_password = $3
+WHERE
+  id = $1;
 
 -- name: ResetUsers :exec
 DELETE FROM

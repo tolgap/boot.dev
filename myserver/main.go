@@ -55,8 +55,10 @@ func main() {
 
 	servemux.Handle("/app/", http.StripPrefix("/app", cfg.MiddlewareMetricsInc(handler)))
 
-	servemux.HandleFunc("POST /api/users", userHandler.CreateHandler)
 	servemux.HandleFunc("POST /admin/reset", userHandler.ResetHandler)
+
+	servemux.HandleFunc("POST /api/users", userHandler.CreateHandler)
+	servemux.HandleFunc("PUT /api/users", userHandler.UpdateHandler)
 
 	servemux.HandleFunc("GET /api/chirps/{chirpID}", chirpHandler.ShowHandler)
 	servemux.HandleFunc("GET /api/chirps", chirpHandler.IndexHandler)

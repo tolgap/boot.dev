@@ -20,6 +20,10 @@ type userCreateParams struct {
 	Password string `json:"password"`
 }
 
+type userUpdateParams struct {
+	userCreateParams
+}
+
 func (h *UserHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
@@ -47,6 +51,54 @@ func (h *UserHandler) CreateHandler(w http.ResponseWriter, r *http.Request) {
 
 	payload := FromDatabase(&user)
 	response.RespondWithJSON(w, 201, payload)
+}
+
+func (h *UserHandler) UpdateHandler(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	userID, err := auth.ValidateJWT(tokenString, h.Cfg.JWTSecret)
+	if err != nil {
+		response.RespondWithError(w, 401, err.Error())
+		return
+	}
+
+	var params userUpdateParams
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&params); err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	hashedPassword, err := auth.HashPassword(params.Password)
+	if err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	err = h.DbQueries.UpdateUser(r.Context(), database.UpdateUserParams{
+		ID:             userID,
+		Email:          params.Email,
+		HashedPassword: hashedPassword,
+	})
+	if err != nil {
+		response.RespondWithError(w, 400, err.Error())
+		return
+	}
+
+	updatedUser, err := h.DbQueries.GetUserById(r.Context(), userID)
+	if err != nil {
+		response.RespondWithError(w, 500, err.Error())
+		return
+	}
+
+	payload := FromDatabase(&updatedUser)
+	response.RespondWithJSON(w, 200, payload)
 }
 
 func (h *UserHandler) ResetHandler(w http.ResponseWriter, r *http.Request) {
