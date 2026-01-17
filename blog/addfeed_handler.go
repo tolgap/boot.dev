@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -36,6 +37,16 @@ func addfeedHandler(s *state, c command) error {
 	}
 
 	log.Println(feed)
+
+	_, err = s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
+		UserID:    user.ID,
+		FeedID:    feed.ID,
+		CreatedAt: currentTime,
+		UpdatedAt: currentTime,
+	})
+	if err != nil {
+		return fmt.Errorf("could not follow created feed: %v", err)
+	}
 
 	return nil
 }
