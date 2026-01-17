@@ -5,16 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+
+	"github.com/tolgap/blog/internal/database"
 )
 
-func followingHandler(s *state, c command) error {
+func followingHandler(s *state, c command, user database.User) error {
 	if len(c.arguments) != 0 {
 		return errors.New("following command expects no arguments")
-	}
-
-	user, err := s.getCurrentUser(context.Background())
-	if err != nil {
-		return err
 	}
 
 	follows, err := s.db.GetFeedFollowsByUserId(context.Background(), user.ID)

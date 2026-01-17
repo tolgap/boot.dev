@@ -10,14 +10,9 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func addfeedHandler(s *state, c command) error {
+func addfeedHandler(s *state, c command, user database.User) error {
 	if len(c.arguments) != 2 {
 		return errors.New("incorrect arguments, usage: addfeed <name> <url>")
-	}
-
-	user, err := s.getCurrentUser(context.Background())
-	if err != nil {
-		return err
 	}
 
 	feedName := c.arguments[0]
