@@ -1,17 +1,27 @@
 package main
 
 import (
+	"database/sql"
 	"log"
 	"os"
 
 	_ "github.com/lib/pq"
 	"github.com/tolgap/blog/internal/config"
+	"github.com/tolgap/blog/internal/database"
 )
 
 func main() {
 	cfg := config.Read()
+	db, err := sql.Open("postgres", cfg.DbUrl)
+	if err != nil {
+		log.Fatalf("error connecting to DB: %v", err)
+	}
+
+	dbQueries := database.New(db)
+
 	s := &state{
 		cfg: cfg,
+		db:  dbQueries,
 	}
 
 	commands := &commands{
@@ -27,7 +37,7 @@ func main() {
 	commandName := os.Args[1]
 	commandArgs := os.Args[2:len(os.Args)]
 
-	err := commands.run(s, command{
+	err = commands.run(s, command{
 		name:      commandName,
 		arguments: commandArgs,
 	})
