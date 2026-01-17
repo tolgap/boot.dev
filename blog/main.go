@@ -29,6 +29,7 @@ func main() {
 	}
 
 	commands.register("login", loginHandler)
+	commands.register("register", registerHandler)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("not enough arguments provided, need 2")

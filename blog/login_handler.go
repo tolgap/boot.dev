@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 func loginHandler(s *state, cmd command) error {
 	if len(cmd.arguments) == 0 {
@@ -8,6 +11,12 @@ func loginHandler(s *state, cmd command) error {
 	}
 
 	username := cmd.arguments[0]
+
+	_, err := s.db.GetUser(context.Background(), username)
+	if err != nil {
+		return fmt.Errorf("user not registered: %s", username)
+	}
+
 	s.cfg.SetUser(username)
 
 	return nil
