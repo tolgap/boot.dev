@@ -74,3 +74,64 @@ func (q *Queries) CreateFeedFollow(ctx context.Context, arg CreateFeedFollowPara
 	)
 	return i, err
 }
+
+const getFeedFollowsByUserId = `-- name: GetFeedFollowsByUserId :many
+SELECT
+  feed_follows.id, feed_follows.user_id, feed_follows.feed_id, feed_follows.created_at, feed_follows.updated_at,
+  feeds.name as feed_name,
+  feeds.url as feed_url,
+  feed_creators.name as creator_name
+FROM
+  feed_follows
+INNER JOIN
+  feeds ON feeds.id = feed_follows.feed_id
+INNER JOIN
+  users AS feed_creators ON feed_creators.id = feeds.user_id
+WHERE
+  feed_follows.user_id = $1
+ORDER BY
+  feed_follows.created_at DESC
+`
+
+type GetFeedFollowsByUserIdRow struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	FeedID      uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	FeedName    string
+	FeedUrl     string
+	CreatorName string
+}
+
+func (q *Queries) GetFeedFollowsByUserId(ctx context.Context, userID uuid.UUID) ([]GetFeedFollowsByUserIdRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeedFollowsByUserId, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetFeedFollowsByUserIdRow
+	for rows.Next() {
+		var i GetFeedFollowsByUserIdRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.FeedID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.FeedName,
+			&i.FeedUrl,
+			&i.CreatorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

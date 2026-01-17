@@ -36,6 +36,7 @@ func main() {
 	commands.register("addfeed", addfeedHandler)
 	commands.register("feeds", feedsHandler)
 	commands.register("follow", followHandler)
+	commands.register("following", followingHandler)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("not enough arguments provided, need 2")
