@@ -12,5 +12,13 @@ FROM
 WHERE
   name = $1;
 
+-- name: GetUsers :many
+SELECT
+  *
+FROM
+  users
+ORDER BY
+  created_at DESC;
+
 -- name: ResetUsers :exec
 DELETE FROM users;
