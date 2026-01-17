@@ -8,3 +8,13 @@ VALUES (
   $4,
   $5
 ) RETURNING *;
+
+-- name: GetFeeds :many
+SELECT
+  feeds.*, sqlc.embed(users)
+FROM
+  feeds
+INNER JOIN
+  users ON users.id = feeds.user_id
+ORDER BY
+  feeds.created_at DESC;
