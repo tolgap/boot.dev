@@ -19,8 +19,6 @@ func (s *state) getCurrentUser(ctx context.Context) (database.User, error) {
 		return database.User{}, errors.New("not logged in, use: login <username>")
 	}
 
-	fmt.Println(s.cfg.CurrentUserName)
-
 	user, err := s.db.GetUser(ctx, s.cfg.CurrentUserName)
 	if err != nil {
 		return database.User{}, fmt.Errorf("no login found, register first: %v", err)

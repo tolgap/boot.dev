@@ -18,3 +18,11 @@ INNER JOIN
   users ON users.id = feeds.user_id
 ORDER BY
   feeds.created_at DESC;
+
+-- name: GetFeedByUrl :one
+SELECT
+  *
+FROM
+  feeds
+WHERE
+  feeds.url = $1;
