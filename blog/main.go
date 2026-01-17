@@ -38,6 +38,7 @@ func main() {
 	commands.register("follow", middlewareLoggedIn(followHandler))
 	commands.register("following", middlewareLoggedIn(followingHandler))
 	commands.register("unfollow", middlewareLoggedIn(unfollowHandler))
+	commands.register("browse", middlewareLoggedIn(browseHandler))
 
 	if len(os.Args) < 2 {
 		log.Fatalf("not enough arguments provided, need 2")

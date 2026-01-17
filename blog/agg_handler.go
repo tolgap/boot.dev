@@ -11,8 +11,6 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-const feedURL = "https://www.wagslane.dev/index.xml"
-
 func aggHandler(s *state, c command) error {
 	if len(c.arguments) != 1 {
 		return fmt.Errorf("agg command takes 1 argument, usage: agg <duration>")
