@@ -21,7 +21,7 @@ WITH created_feed_follow AS (
 SELECT
   created_feed_follow.id, created_feed_follow.user_id, created_feed_follow.feed_id, created_feed_follow.created_at, created_feed_follow.updated_at,
   users.id, users.name, users.created_at, users.updated_at,
-  feeds.id, feeds.user_id, feeds.name, feeds.url, feeds.created_at, feeds.updated_at
+  feeds.id, feeds.user_id, feeds.name, feeds.url, feeds.created_at, feeds.updated_at, feeds.last_fetched_at
 FROM
   created_feed_follow
 INNER JOIN
@@ -71,6 +71,7 @@ func (q *Queries) CreateFeedFollow(ctx context.Context, arg CreateFeedFollowPara
 		&i.Feed.Url,
 		&i.Feed.CreatedAt,
 		&i.Feed.UpdatedAt,
+		&i.Feed.LastFetchedAt,
 	)
 	return i, err
 }
