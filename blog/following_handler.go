@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 )
 
 func followingHandler(s *state, c command) error {
@@ -22,7 +23,7 @@ func followingHandler(s *state, c command) error {
 	}
 
 	for _, follow := range follows {
-		fmt.Printf("%s (%s)\n", follow.FeedName, follow.CreatorName)
+		log.Printf("%s (%s)\n", follow.FeedName, follow.CreatorName)
 	}
 
 	return nil

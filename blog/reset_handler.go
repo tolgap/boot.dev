@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 )
 
 func resetHandler(s *state, cmd command) error {
@@ -11,7 +12,7 @@ func resetHandler(s *state, cmd command) error {
 		return fmt.Errorf("could not empty users: %v", err)
 	}
 
-	fmt.Println("successfully reset users")
+	log.Println("successfully reset users")
 
 	return nil
 }
