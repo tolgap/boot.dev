@@ -1,13 +1,26 @@
 package request
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 )
 
+type parserState int
+
+const (
+	stateInitialized parserState = iota
+	stateDone
+)
+
+const bufferSize = 8
+const crlf = "\r\n"
+
 type Request struct {
+	state       parserState
 	RequestLine RequestLine
 }
 
@@ -17,34 +30,75 @@ type RequestLine struct {
 	Method        string
 }
 
-func RequestFromReader(reader io.Reader) (*Request, error) {
-	rawReq, err := io.ReadAll(reader)
-	if err != nil {
-		return &Request{}, err
-	}
+func (r *Request) parse(data []byte) (int, error) {
+	switch r.state {
+	case stateInitialized:
+		reqLine, bytesRead, err := parseRequestLine(data)
+		if err != nil {
+			return 0, err
+		}
 
-	requestLine, err := parseRequestLine(string(rawReq))
-	if err != nil {
-		return &Request{}, err
-	}
+		if bytesRead == 0 {
+			return 0, nil
+		}
 
-	request := Request{
-		RequestLine: *requestLine,
+		r.RequestLine = *reqLine
+		r.state = stateDone
+		return bytesRead, nil
+	case stateDone:
+		return 0, fmt.Errorf("request already parsed")
+	default:
+		return 0, fmt.Errorf("unknown parse state: %v", r)
 	}
-
-	return &request, nil
 }
 
-func parseRequestLine(req string) (*RequestLine, error) {
-	reqLines := strings.Split(req, "\r\n")
-	if len(reqLines) == 0 {
-		return &RequestLine{}, fmt.Errorf("request has no request-line")
+func RequestFromReader(reader io.Reader) (*Request, error) {
+	buf := make([]byte, bufferSize)
+	readToIndex := 0
+
+	req := &Request{
+		state: stateInitialized,
 	}
 
-	reqLine := reqLines[0]
-	reqLineParts := strings.Split(reqLine, " ")
+	for req.state != stateDone {
+		if readToIndex >= len(buf) {
+			newBuf := make([]byte, len(buf)*2)
+			copy(newBuf, buf)
+			buf = newBuf
+		}
+
+		bytesRead, err := reader.Read(buf[readToIndex:])
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				req.state = stateDone
+				break
+			}
+			return nil, err
+		}
+
+		readToIndex += bytesRead
+		bytesParsed, err := req.parse(buf[:readToIndex])
+		if err != nil {
+			return nil, err
+		}
+
+		copy(buf, buf[bytesParsed:])
+		readToIndex -= bytesParsed
+	}
+
+	return req, nil
+}
+
+func parseRequestLine(data []byte) (*RequestLine, int, error) {
+	i := bytes.Index(data, []byte(crlf))
+	if i == -1 {
+		return nil, 0, nil
+	}
+
+	reqLineText := string(data[:i])
+	reqLineParts := strings.Split(reqLineText, " ")
 	if len(reqLineParts) != 3 {
-		return &RequestLine{}, fmt.Errorf("invalid request-line: %s", reqLine)
+		return nil, 0, fmt.Errorf("invalid request-line: %s", reqLineText)
 	}
 
 	method := reqLineParts[0]
@@ -52,19 +106,20 @@ func parseRequestLine(req string) (*RequestLine, error) {
 	httpLine := reqLineParts[2]
 
 	if !slices.Contains([]string{"GET", "POST", "PUT", "DELETE"}, method) {
-		return &RequestLine{}, fmt.Errorf("invalid HTTP method: %s", method)
+		return nil, 0, fmt.Errorf("invalid HTTP method: %s", method)
 	}
 
 	httpVersion := strings.Split(httpLine, "/")[1]
 	if httpVersion != "1.1" {
-		return &RequestLine{}, fmt.Errorf("invalid HTTP version: %s", httpLine)
+		return nil, 0, fmt.Errorf("invalid HTTP version: %s", httpLine)
 	}
 
-	requestLine := RequestLine{
+	reqLine := &RequestLine{
 		HttpVersion:   httpVersion,
 		Method:        method,
 		RequestTarget: target,
 	}
 
-	return &requestLine, nil
+	// add 2 to index for CRLF
+	return reqLine, i + 2, nil
 }
