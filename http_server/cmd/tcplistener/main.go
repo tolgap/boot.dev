@@ -1,12 +1,11 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
-	"strings"
+
+	"github.com/tolgap/boot.dev/http_server/internal/request"
 )
 
 func main() {
@@ -25,41 +24,15 @@ func main() {
 
 		fmt.Println("accepted connection")
 
-		channel := getLinesChannel(conn)
-		for line := range channel {
-			fmt.Printf("read: %s\n", line)
+		req, err := request.RequestFromReader(conn)
+		if err != nil {
+			fmt.Printf("error parsing request: %v\n", err)
+			continue
 		}
+
+		fmt.Println("Request line:")
+		fmt.Printf("- Method: %s\n", req.RequestLine.Method)
+		fmt.Printf("- Target: %s\n", req.RequestLine.RequestTarget)
+		fmt.Printf("- Version: %s\n", req.RequestLine.HttpVersion)
 	}
-
-}
-
-func getLinesChannel(f io.ReadCloser) <-chan string {
-	linesChannel := make(chan string)
-
-	go func() {
-		defer close(linesChannel)
-
-		currentLine := ""
-		for {
-			buffer := make([]byte, 8)
-			_, err := f.Read(buffer)
-			if errors.Is(err, io.EOF) {
-				if currentLine != "" {
-					linesChannel <- currentLine
-				}
-
-				f.Close()
-				break
-			}
-
-			parts := strings.Split(string(buffer), "\n")
-			currentLine += parts[0]
-			if len(parts) > 1 {
-				linesChannel <- currentLine
-				currentLine = parts[1]
-			}
-		}
-	}()
-
-	return linesChannel
 }
