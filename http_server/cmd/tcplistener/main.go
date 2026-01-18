@@ -44,6 +44,10 @@ func getLinesChannel(f io.ReadCloser) <-chan string {
 			buffer := make([]byte, 8)
 			_, err := f.Read(buffer)
 			if errors.Is(err, io.EOF) {
+				if currentLine != "" {
+					linesChannel <- currentLine
+				}
+
 				f.Close()
 				break
 			}
