@@ -3,6 +3,7 @@ package headers
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +42,16 @@ func (h Headers) Parse(data []byte) (bytesRead int, done bool, err error) {
 	headerKey = strings.ReplaceAll(headerKey, " ", "")
 	headerValue = strings.ReplaceAll(headerValue, " ", "")
 
+	allowedSpecialChars := []rune{'!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~'}
+	for _, c := range headerKey {
+		if !((c >= 'A' && c <= 'Z') ||
+			(c >= 'a' && c <= 'z') ||
+			(c >= '0' && c <= '9') ||
+			slices.Contains(allowedSpecialChars, c)) {
+			return 0, false, fmt.Errorf("invalid character in header key: %s", headerKey)
+		}
+	}
+
 	h.Set(headerKey, headerValue)
 
 	// We add 2 to the bytes read for the \r\n of a header line
@@ -48,5 +59,6 @@ func (h Headers) Parse(data []byte) (bytesRead int, done bool, err error) {
 }
 
 func (h Headers) Set(key, value string) {
+	key = strings.ToLower(key)
 	h[key] = value
 }
