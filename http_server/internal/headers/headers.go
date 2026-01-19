@@ -60,5 +60,11 @@ func (h Headers) Parse(data []byte) (bytesRead int, done bool, err error) {
 
 func (h Headers) Set(key, value string) {
 	key = strings.ToLower(key)
+	existingValue, ok := h[key]
+	if ok {
+		h[key] = existingValue + ", " + value
+		return
+	}
+
 	h[key] = value
 }
