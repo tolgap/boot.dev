@@ -7,12 +7,15 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/tolgap/boot.dev/http_server/internal/headers"
 )
 
 type parserState int
 
 const (
 	stateInitialized parserState = iota
+	stateParsingHeaders
 	stateDone
 )
 
@@ -22,6 +25,7 @@ const crlf = "\r\n"
 type Request struct {
 	state       parserState
 	RequestLine RequestLine
+	Headers     headers.Headers
 }
 
 type RequestLine struct {
@@ -31,6 +35,10 @@ type RequestLine struct {
 }
 
 func (r *Request) parse(data []byte) (int, error) {
+	return r.parseSingleLine(data)
+}
+
+func (r *Request) parseSingleLine(data []byte) (int, error) {
 	switch r.state {
 	case stateInitialized:
 		reqLine, bytesRead, err := parseRequestLine(data)
@@ -43,7 +51,20 @@ func (r *Request) parse(data []byte) (int, error) {
 		}
 
 		r.RequestLine = *reqLine
-		r.state = stateDone
+		r.state = stateParsingHeaders
+		return bytesRead, nil
+	case stateParsingHeaders:
+		bytesRead, done, err := r.Headers.Parse(data)
+		fmt.Printf("done: %v, err: %v\n", done, err)
+
+		if err != nil {
+			return 0, err
+		}
+
+		if done {
+			r.state = stateDone
+		}
+
 		return bytesRead, nil
 	case stateDone:
 		return 0, fmt.Errorf("request already parsed")
@@ -57,7 +78,8 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 	readToIndex := 0
 
 	req := &Request{
-		state: stateInitialized,
+		state:   stateInitialized,
+		Headers: headers.NewHeaders(),
 	}
 
 	for req.state != stateDone {
