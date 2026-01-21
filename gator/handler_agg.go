@@ -11,7 +11,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func aggHandler(s *state, c command) error {
+func handlerAgg(s *state, c command) error {
 	if len(c.arguments) != 1 {
 		return fmt.Errorf("agg command takes 1 argument, usage: agg <duration>")
 	}

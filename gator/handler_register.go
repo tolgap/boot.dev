@@ -11,7 +11,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func registerHandler(s *state, c command) error {
+func handlerRegister(s *state, c command) error {
 	if len(c.arguments) != 1 {
 		return errors.New("usage: register <username>")
 	}

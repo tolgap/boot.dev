@@ -9,7 +9,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func browseHandler(s *state, c command, user database.User) error {
+func handlerBrowse(s *state, c command, user database.User) error {
 	limit := int32(2)
 	if len(c.arguments) == 1 {
 		providedLimit, err := strconv.Atoi(c.arguments[0])

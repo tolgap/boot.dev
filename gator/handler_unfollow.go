@@ -8,7 +8,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func unfollowHandler(s *state, c command, user database.User) error {
+func handlerUnfollow(s *state, c command, user database.User) error {
 	if len(c.arguments) != 1 {
 		return fmt.Errorf("unfollow command requires 1 argument: unfollow <feed-url>")
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func followingHandler(s *state, c command, user database.User) error {
+func handlerFollowing(s *state, c command, user database.User) error {
 	if len(c.arguments) != 0 {
 		return errors.New("following command expects no arguments")
 	}

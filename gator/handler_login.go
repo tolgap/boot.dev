@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-func loginHandler(s *state, cmd command) error {
+func handlerLogin(s *state, cmd command) error {
 	if len(cmd.arguments) == 0 {
 		return fmt.Errorf("command %s was not provided arugments", cmd.name)
 	}

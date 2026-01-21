@@ -9,7 +9,7 @@ import (
 	"github.com/tolgap/blog/internal/database"
 )
 
-func followHandler(s *state, c command, user database.User) error {
+func handlerFollow(s *state, c command, user database.User) error {
 	if len(c.arguments) != 1 {
 		return errors.New("follow expects 1 argument: follow <feed-url>")
 	}

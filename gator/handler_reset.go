@@ -6,7 +6,7 @@ import (
 	"log"
 )
 
-func resetHandler(s *state, cmd command) error {
+func handlerReset(s *state, cmd command) error {
 	err := s.db.ResetUsers(context.Background())
 	if err != nil {
 		return fmt.Errorf("could not empty users: %v", err)

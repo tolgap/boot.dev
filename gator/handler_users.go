@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-func usersHandler(s *state, c command) error {
+func handlerUsers(s *state, c command) error {
 	if len(c.arguments) != 0 {
 		return errors.New("command accepts no arguments")
 	}

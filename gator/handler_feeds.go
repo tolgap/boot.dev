@@ -6,7 +6,7 @@ import (
 	"log"
 )
 
-func feedsHandler(s *state, c command) error {
+func handlerFeeds(s *state, c command) error {
 	if len(c.arguments) != 0 {
 		return errors.New("feeds command accepts no arguments")
 	}
