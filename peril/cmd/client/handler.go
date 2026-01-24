@@ -4,21 +4,34 @@ import (
 	"fmt"
 
 	"github.com/tolgap/boot.dev/peril/internal/gamelogic"
+	"github.com/tolgap/boot.dev/peril/internal/pubsub"
 	"github.com/tolgap/boot.dev/peril/internal/routing"
 )
 
-func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) {
-	defer fmt.Print(">")
+func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) pubsub.Acktype {
+	return func(ps routing.PlayingState) pubsub.Acktype {
+		defer fmt.Print(">")
 
-	return func(ps routing.PlayingState) {
 		gs.HandlePause(ps)
+		return pubsub.Ack
 	}
 }
 
-func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) {
-	defer fmt.Print(">")
+func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) pubsub.Acktype {
 
-	return func(mv gamelogic.ArmyMove) {
-		gs.HandleMove(mv)
+	return func(mv gamelogic.ArmyMove) pubsub.Acktype {
+		defer fmt.Print(">")
+
+		outcome := gs.HandleMove(mv)
+		switch outcome {
+		case gamelogic.MoveOutComeSafe:
+			return pubsub.Ack
+		case gamelogic.MoveOutcomeMakeWar:
+			return pubsub.Ack
+		case gamelogic.MoveOutcomeSamePlayer:
+			return pubsub.NackDiscard
+		default:
+			return pubsub.NackDiscard
+		}
 	}
 }

@@ -15,6 +15,14 @@ const (
 	TransientQueueType SimpleQueueType = "transient"
 )
 
+type Acktype int
+
+const (
+	Ack Acktype = iota
+	NackRequeue
+	NackDiscard
+)
+
 func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
 	body, err := json.Marshal(val)
 	if err != nil {
@@ -79,7 +87,7 @@ func SubscribeJSON[T any](
 	queueName,
 	key string,
 	queueType SimpleQueueType, // an enum to represent "durable" or "transient"
-	handler func(T),
+	handler func(T) Acktype,
 ) error {
 	channel, queue, err := DeclareAndBind(conn, exchange, queueName, key, queueType)
 	if err != nil {
@@ -92,6 +100,8 @@ func SubscribeJSON[T any](
 	}
 
 	go func() {
+		defer channel.Close()
+
 		for delivery := range msgChan {
 			var msg T
 			err := json.Unmarshal(delivery.Body, &msg)
@@ -100,12 +110,18 @@ func SubscribeJSON[T any](
 				continue
 			}
 
-			handler(msg)
+			acktype := handler(msg)
 
-			err = delivery.Ack(false)
-			if err != nil {
-				fmt.Printf("Error ack'ing delivery: %v\n", err)
-				continue
+			switch acktype {
+			case Ack:
+				delivery.Ack(false)
+				fmt.Println("Ack")
+			case NackDiscard:
+				delivery.Nack(false, false)
+				fmt.Println("NackDiscard")
+			case NackRequeue:
+				delivery.Nack(false, true)
+				fmt.Println("NackRequeue")
 			}
 		}
 	}()
