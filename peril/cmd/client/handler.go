@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/tolgap/boot.dev/peril/internal/gamelogic"
@@ -46,11 +47,11 @@ func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(mv gamelogic.Ar
 	}
 }
 
-func handlerWar(gs *gamelogic.GameState) func(rw gamelogic.RecognitionOfWar) pubsub.Acktype {
+func handlerWar(gs *gamelogic.GameState, ch *amqp.Channel) func(rw gamelogic.RecognitionOfWar) pubsub.Acktype {
 	return func(rw gamelogic.RecognitionOfWar) pubsub.Acktype {
 		defer fmt.Print(">")
 
-		outcome, _, _ := gs.HandleWar(rw)
+		outcome, winner, loser := gs.HandleWar(rw)
 
 		switch outcome {
 		case gamelogic.WarOutcomeNotInvolved:
@@ -58,14 +59,44 @@ func handlerWar(gs *gamelogic.GameState) func(rw gamelogic.RecognitionOfWar) pub
 		case gamelogic.WarOutcomeNoUnits:
 			return pubsub.NackDiscard
 		case gamelogic.WarOutcomeOpponentWon:
+			sendLog(ch, routing.GameLog{
+				CurrentTime: time.Now(),
+				Message:     fmt.Sprintf("%s won a war against %s", winner, loser),
+				Username:    rw.Attacker.Username,
+			})
+
 			return pubsub.Ack
 		case gamelogic.WarOutcomeYouWon:
+			sendLog(ch, routing.GameLog{
+				CurrentTime: time.Now(),
+				Message:     fmt.Sprintf("%s won a war against %s", winner, loser),
+				Username:    rw.Attacker.Username,
+			})
+
 			return pubsub.Ack
 		case gamelogic.WarOutcomeDraw:
+			sendLog(ch, routing.GameLog{
+				CurrentTime: time.Now(),
+				Message:     fmt.Sprintf("A war between %s and %s resulted in a draw", winner, loser),
+				Username:    rw.Attacker.Username,
+			})
+
 			return pubsub.Ack
 		default:
 			fmt.Printf("Unknown war outcome: %d", outcome)
 			return pubsub.NackDiscard
 		}
+	}
+}
+
+func sendLog(ch *amqp.Channel, log routing.GameLog) {
+	err := pubsub.PublishGob(
+		ch,
+		routing.ExchangePerilTopic,
+		routing.GameLogSlug+"."+log.Username,
+		log,
+	)
+	if err != nil {
+		fmt.Printf("Error publishing game log: %v", err)
 	}
 }

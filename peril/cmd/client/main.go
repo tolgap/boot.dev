@@ -71,7 +71,7 @@ func main() {
 		routing.WarRecognitionsPrefix,
 		routing.WarRecognitionsPrefix+".*",
 		pubsub.DurableQueueType,
-		handlerWar(state),
+		handlerWar(state, channel),
 	)
 	if err != nil {
 		log.Fatalf("Error subscribing to war key: %v", err)
