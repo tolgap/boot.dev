@@ -68,7 +68,9 @@ func DeclareAndBind(
 		return nil, amqp.Queue{}, fmt.Errorf("Invalid queue type: %s", queueType)
 	}
 
-	queue, err := channel.QueueDeclare(queueName, durable, autoDelete, exclusive, noWait, nil)
+	queue, err := channel.QueueDeclare(queueName, durable, autoDelete, exclusive, noWait, amqp.Table{
+		"x-dead-letter-exchange": "peril_dlx",
+	})
 	if err != nil {
 		return nil, amqp.Queue{}, err
 	}
