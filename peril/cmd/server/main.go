@@ -26,14 +26,21 @@ func main() {
 		conn.Close()
 	}()
 
-	_, _, err = pubsub.DeclareAndBind(conn, routing.ExchangePerilTopic, routing.GameLogSlug, routing.GameLogSlug+".*", pubsub.DurableQueueType)
-	if err != nil {
-		log.Fatalf("Error creating error logs queue: %v", err)
-	}
-
 	channel, err := conn.Channel()
 	if err != nil {
 		log.Fatalf("Error opening channel")
+	}
+
+	err = pubsub.SubscribeGob(
+		conn,
+		routing.ExchangePerilTopic,
+		routing.GameLogSlug,
+		routing.GameLogSlug+".*",
+		pubsub.DurableQueueType,
+		handleLog,
+	)
+	if err != nil {
+		log.Fatalf("Error subscribing logs queue: %v", err)
 	}
 
 	err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
