@@ -65,6 +65,19 @@ func main() {
 		log.Fatalf("Error subscribing to move key: %v", err)
 	}
 
+	warQueueName := "war"
+	err = pubsub.SubscribeJSON(
+		conn,
+		routing.ExchangePerilTopic,
+		warQueueName,
+		routing.WarRecognitionsPrefix+".*",
+		pubsub.DurableQueueType,
+		handlerWar(state),
+	)
+	if err != nil {
+		log.Fatalf("Error subscribing to war key: %v", err)
+	}
+
 gameloop:
 	for {
 		cmds := gamelogic.GetInput()
