@@ -26,6 +26,11 @@ func main() {
 		conn.Close()
 	}()
 
+	_, _, err = pubsub.DeclareAndBind(conn, routing.ExchangePerilTopic, routing.GameLogSlug, routing.GameLogSlug+".*", pubsub.DurableQueueType)
+	if err != nil {
+		log.Fatalf("Error creating error logs queue: %v", err)
+	}
+
 	channel, err := conn.Channel()
 	if err != nil {
 		log.Fatalf("Error opening channel")
@@ -34,11 +39,6 @@ func main() {
 	err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
 		IsPaused: true,
 	})
-
-	_, _, err = pubsub.DeclareAndBind(conn, routing.ExchangePerilTopic, "game_logs", routing.GameLogSlug+".*", pubsub.DurableQueueType)
-	if err != nil {
-		log.Fatalf("Error creating error logs queue: %v", err)
-	}
 
 	gamelogic.PrintServerHelp()
 

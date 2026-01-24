@@ -59,17 +59,16 @@ func main() {
 		armyQueueName,
 		routing.ArmyMovesPrefix+".*",
 		pubsub.TransientQueueType,
-		handlerMove(state),
+		handlerMove(state, channel),
 	)
 	if err != nil {
 		log.Fatalf("Error subscribing to move key: %v", err)
 	}
 
-	warQueueName := "war"
 	err = pubsub.SubscribeJSON(
 		conn,
 		routing.ExchangePerilTopic,
-		warQueueName,
+		routing.WarRecognitionsPrefix,
 		routing.WarRecognitionsPrefix+".*",
 		pubsub.DurableQueueType,
 		handlerWar(state),
@@ -102,7 +101,7 @@ gameloop:
 			if err != nil {
 				fmt.Printf("Error publishing move: %v\n", err)
 			}
-			fmt.Printf("Published move for %s: %v to %s", move.Player.Username, move.Units, move.ToLocation)
+			fmt.Printf("Published move for %s: %v to %s\n", move.Player.Username, move.Units, move.ToLocation)
 		case "status":
 			state.CommandStatus()
 		case "help":

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/tolgap/boot.dev/peril/internal/gamelogic"
 	"github.com/tolgap/boot.dev/peril/internal/pubsub"
 	"github.com/tolgap/boot.dev/peril/internal/routing"
@@ -17,7 +18,7 @@ func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) pubsub.Ack
 	}
 }
 
-func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) pubsub.Acktype {
+func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(mv gamelogic.ArmyMove) pubsub.Acktype {
 	return func(mv gamelogic.ArmyMove) pubsub.Acktype {
 		defer fmt.Print(">")
 
@@ -26,6 +27,16 @@ func handlerMove(gs *gamelogic.GameState) func(move gamelogic.ArmyMove) pubsub.A
 		case gamelogic.MoveOutComeSafe:
 			return pubsub.Ack
 		case gamelogic.MoveOutcomeMakeWar:
+			routingKey := routing.WarRecognitionsPrefix + "." + gs.GetUsername()
+			err := pubsub.PublishJSON(ch, routing.ExchangePerilTopic, routingKey, gamelogic.RecognitionOfWar{
+				Attacker: mv.Player,
+				Defender: gs.GetPlayerSnap(),
+			})
+			if err != nil {
+				fmt.Printf("Error publishing war recognition: %v\n", err)
+				return pubsub.NackRequeue
+			}
+
 			return pubsub.Ack
 		case gamelogic.MoveOutcomeSamePlayer:
 			return pubsub.NackDiscard
