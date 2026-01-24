@@ -20,6 +20,11 @@ func main() {
 		log.Fatalf("error connecting to rabbitmq: %v", err)
 	}
 
+	channel, err := conn.Channel()
+	if err != nil {
+		log.Fatalf("Error opening channel: %v", err)
+	}
+
 	fmt.Println("Connected to RabbitMQ")
 
 	defer func() {
@@ -47,6 +52,19 @@ func main() {
 		log.Fatalf("Error subscribing to pause key: %v", err)
 	}
 
+	armyQueueName := strings.Join([]string{routing.ArmyMovesPrefix, username}, ".")
+	err = pubsub.SubscribeJSON(
+		conn,
+		routing.ExchangePerilTopic,
+		armyQueueName,
+		routing.ArmyMovesPrefix+".*",
+		pubsub.TransientQueueType,
+		handlerMove(state),
+	)
+	if err != nil {
+		log.Fatalf("Error subscribing to move key: %v", err)
+	}
+
 gameloop:
 	for {
 		cmds := gamelogic.GetInput()
@@ -62,10 +80,16 @@ gameloop:
 				fmt.Printf("Error spawning units: %v\n", err)
 			}
 		case "move":
-			_, err := state.CommandMove(cmds)
+			move, err := state.CommandMove(cmds)
 			if err != nil {
 				fmt.Printf("Error moving units: %v\n", err)
 			}
+
+			err = pubsub.PublishJSON(channel, routing.ExchangePerilTopic, armyQueueName, move)
+			if err != nil {
+				fmt.Printf("Error publishing move: %v\n", err)
+			}
+			fmt.Printf("Published move for %s: %v to %s", move.Player.Username, move.Units, move.ToLocation)
 		case "status":
 			state.CommandStatus()
 		case "help":
