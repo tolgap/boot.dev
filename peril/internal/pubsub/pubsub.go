@@ -166,6 +166,8 @@ func subscribe[T any](
 		return err
 	}
 
+	_ = channel.Qos(10, 0, false)
+
 	msgChan, err := channel.Consume(queue.Name, "", false, false, false, false, nil)
 	if err != nil {
 		return err

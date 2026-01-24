@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/tolgap/boot.dev/peril/internal/gamelogic"
@@ -107,7 +109,23 @@ gameloop:
 		case "help":
 			gamelogic.PrintClientHelp()
 		case "spam":
-			fmt.Println("Spamming not allowed yet!")
+			if len(cmds) != 2 {
+				fmt.Printf("Provide an argument to the spam command")
+				continue
+			}
+			num, err := strconv.Atoi(cmds[1])
+			if err != nil {
+				fmt.Printf("spam command requires a number: %s", cmds[1])
+			}
+
+			for range num {
+				msg := gamelogic.GetMaliciousLog()
+				sendLog(channel, routing.GameLog{
+					CurrentTime: time.Now(),
+					Message:     msg,
+					Username:    username,
+				})
+			}
 		case "quit":
 			break gameloop
 		default:
